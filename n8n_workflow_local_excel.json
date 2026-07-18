@@ -1,0 +1,156 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "4a60907c-3d0a-4f19-9270-5a37509fe8f6",
+      "name": "Daily Trigger 8AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        128,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://72.61.226.16:3005/scrape",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"searchQueries\": [\n    \"VP Finance Mumbai\",\n    \"CFO Mumbai\",\n    \"Founder Director SME Mumbai\",\n    \"Portfolio Manager India\",\n    \"CA CFA Investor Mumbai\"\n  ],\n  \"maxItems\": 50,\n  \"locations\": [\"Mumbai, India\", \"Delhi, India\", \"Bangalore, India\", \"Pune, India\"]\n}",
+        "options": {}
+      },
+      "id": "27df2c1e-dfe7-4007-8e8b-1b491e42a7dc",
+      "name": "Start Local LinkedIn Scraper",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        352,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const results = [];\nconst inputData = $input.all()[0]?.json;\nconst leads = Array.isArray(inputData?.data) ? inputData.data : [];\n\n// Helper to check title matching\nfunction clean(str) {\n  return (str || '').toLowerCase().trim();\n}\n\nconst indianCities = ['mumbai', 'delhi', 'gurgaon', 'gurugram', 'bangalore', 'bengaluru', 'chennai', 'pune', 'hyderabad', 'kolkata', 'ahmedabad', 'noida'];\n\nfor (const lead of leads) {\n  const headline = clean(lead.headline);\n  const location = clean(lead.location);\n  const firstName = lead.firstName || lead.fullName?.split(' ')[0] || '';\n\n  // Must be restricted to India\n  const isIndia = location.includes('india') || indianCities.some(city => location.includes(city));\n  if (!isIndia) {\n    continue; // Skip lead if it's not in India\n  }\n\n  let category = null;\n  let templateType = Math.random() < 0.5 ? 1 : 2; // Alternating templates randomly\n  let draftMessage = '';\n\n  // 1. Check for Category 1: CIO, Fund Manager, Portfolio Manager in specific cities\n  const isCat1Title = headline.includes('chief investment officer') ||\n                      /\\bcio\\b/i.test(headline) ||\n                      headline.includes('equity fund manager') ||\n                      headline.includes('equity portfolio manager');\n  \n  const isCat1Location = ['mumbai', 'delhi', 'gurgaon', 'gurugram', 'bangalore', 'bengaluru', 'chennai', 'pune'].some(city => location.includes(city));\n\n  if (isCat1Title && isCat1Location) {\n    category = 'CAT-1';\n    if (templateType === 1) {\n      draftMessage = `Hi ${firstName}, I work in institutional equity research — always looking to connect with fund managers and investment professionals who track Indian equities seriously. No pitch, just building a quality network.`;\n    } else {\n      draftMessage = `Hi ${firstName}, I work in equity research — covering mid and smallcap ideas — always looking to connect with portfolio managers who follow this space closely. No pitch, just building a quality network.`;\n    }\n  } \n  \n  // 2. Check for Category 3 first (so AVP / Assistant Vice President doesn't get caught by VP checks)\n  else if (\n    headline.includes('assistant vice president') ||\n    /\\bavp\\b/i.test(headline) ||\n    (headline.includes('president') && !headline.includes('vice president') && !headline.includes('vp'))\n  ) {\n    category = 'CAT-3';\n    if (templateType === 1) {\n      draftMessage = `Hi ${firstName}, I work in institutional equity research — always looking to connect with finance and business professionals who are serious about markets and long-term investing. No pitch, just building a quality network.`;\n    } else {\n      draftMessage = `Hi ${firstName}, I work in equity research with a focus on high-conviction mid and smallcap ideas — always looking to connect with driven professionals who follow Indian markets closely. No pitch, just building a quality network.`;\n    }\n  }\n\n  // 3. Check for Category 2: CFO, CEO, CMO, VP\n  else if (\n    headline.includes('chief financial officer') || /\\bcfo\\b/i.test(headline) ||\n    headline.includes('chief executive officer') || /\\bceo\\b/i.test(headline) ||\n    headline.includes('chief marketing officer') || /\\bcmo\\b/i.test(headline) ||\n    headline.includes('vice president') || /\\bvp\\b/i.test(headline)\n  ) {\n    category = 'CAT-2';\n    if (templateType === 1) {\n      draftMessage = `Hi ${firstName}, I work in institutional equity research — always looking to connect with senior leaders and executives who think seriously about capital allocation and wealth creation. No pitch, just building a quality network.`;\n    } else {\n      draftMessage = `Hi ${firstName}, I work in equity research focused on wealth creation — always looking to connect with CxOs and senior professionals who are building long-term financial depth alongside their careers. No pitch, just building a quality network.`;\n    }\n  }\n\n  if (category) {\n    results.push({\n      json: {\n        ...lead,\n        category,\n        draftMessage,\n        dateAdded: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' }).replace(/ /g, '-')\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "id": "e1f7a26b-8b4e-4f70-bdc8-3c97ea4b971d",
+      "name": "Classify & Generate Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        576,
+        -48
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "appendRow",
+        "documentId": {
+          "__rl": true,
+          "value": "14X0BNjiqUS-ZFAYtnSZAVmX3DjlpljKNGBFHqBce6eA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "LinkedIn Tracker",
+          "mode": "name"
+        },
+        "dataToSend": "defineBelow",
+        "fieldsUi": {
+          "values": [
+            {
+              "column": "Full Name",
+              "fieldValue": "={{ $json.fullName }}"
+            },
+            {
+              "column": "Job Title",
+              "fieldValue": "={{ $json.headline }}"
+            },
+            {
+              "column": "Company",
+              "fieldValue": "={{ $json.companyName }}"
+            },
+            {
+              "column": "Status",
+              "fieldValue": "Lead"
+            },
+            {
+              "column": "Date Added",
+              "fieldValue": "={{ $json.dateAdded }}"
+            },
+            {
+              "column": "City",
+              "fieldValue": "={{ $json.location }}"
+            },
+            {
+              "column": "LinkedIn URL",
+              "fieldValue": "={{ $json.profileUrl }}"
+            },
+            {
+              "column": "Notes / Insights",
+              "fieldValue": "={{ $json.category }} | {{ $json.draftMessage }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d1f7a26b-8b4e-4f70-bdc8-3c97ea4b971e",
+      "name": "Google Sheets: Append Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        -48
+      ]
+    }
+  ],
+  "connections": {
+    "Daily Trigger 8AM": {
+      "main": [
+        [
+          {
+            "node": "Start Local LinkedIn Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Local LinkedIn Scraper": {
+      "main": [
+        [
+          {
+            "node": "Classify & Generate Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify & Generate Messages": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets: Append Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "589c44ecc0cafbaee926406246b4da6ba06dc823c9c482a3f9b37cb7a6b9df5e"
+  }
+}
